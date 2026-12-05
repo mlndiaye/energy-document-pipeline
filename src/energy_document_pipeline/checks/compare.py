@@ -12,7 +12,9 @@ class ComparisonResult:
     status: str
 
 
-def compare(field_id: str, pdf_value: float, csv_value: float, tolerance_pct: float) -> ComparisonResult:
+def compare(
+    field_id: str, pdf_value: float, csv_value: float, tolerance_pct: float
+) -> ComparisonResult:
     relative_diff_pct = 100 * (csv_value - pdf_value) / pdf_value
     status = "OK" if abs(relative_diff_pct) <= tolerance_pct else "DOUTEUX"
     return ComparisonResult(

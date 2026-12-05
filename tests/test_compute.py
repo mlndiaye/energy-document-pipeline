@@ -17,7 +17,16 @@ DF = pd.DataFrame(
     }
 )
 
-SUM_COLUMNS = ["fioul", "charbon", "gaz", "nucleaire", "eolien", "solaire", "hydraulique", "bioenergies"]
+SUM_COLUMNS = [
+    "fioul",
+    "charbon",
+    "gaz",
+    "nucleaire",
+    "eolien",
+    "solaire",
+    "hydraulique",
+    "bioenergies",
+]
 
 
 def test_compute_csv_value_for_sum_field() -> None:

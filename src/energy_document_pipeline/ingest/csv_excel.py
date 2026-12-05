@@ -52,10 +52,9 @@ def load_valid_rows(csv_path: Path, quarantine_path: Path) -> pd.DataFrame:
 
         reasons = (
             failures.assign(
-                reason=lambda d: d["column"]
-                + " hors plage (valeur="
-                + d["failure_case"].astype(str)
-                + ")"
+                reason=lambda d: (
+                    d["column"] + " hors plage (valeur=" + d["failure_case"].astype(str) + ")"
+                )
             )
             .groupby("index")["reason"]
             .agg("; ".join)

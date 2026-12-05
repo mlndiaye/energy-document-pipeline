@@ -20,7 +20,14 @@ def test_load_fields_parses_both_phase1_fields() -> None:
     assert production.field_id == "production_totale_annuelle"
     assert production.unit_pivot == "TWh"
     assert production.csv.sum_columns == [
-        "fioul", "charbon", "gaz", "nucleaire", "eolien", "solaire", "hydraulique", "bioenergies",
+        "fioul",
+        "charbon",
+        "gaz",
+        "nucleaire",
+        "eolien",
+        "solaire",
+        "hydraulique",
+        "bioenergies",
     ]
     assert production.csv.timestep_hours == 0.5
     assert "production totale" in production.pdf.aliases

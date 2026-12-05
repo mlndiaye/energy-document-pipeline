@@ -28,6 +28,4 @@ class FieldDefinition(BaseModel):
 
 def load_fields(path: Path) -> dict[str, FieldDefinition]:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return {
-        field_id: FieldDefinition(field_id=field_id, **spec) for field_id, spec in raw.items()
-    }
+    return {field_id: FieldDefinition(field_id=field_id, **spec) for field_id, spec in raw.items()}
