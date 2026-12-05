@@ -10,7 +10,7 @@ import typer
 from energy_document_pipeline.checks.compare import ComparisonResult, compare
 from energy_document_pipeline.collect.download import fetch_source
 from energy_document_pipeline.ingest.csv_excel import load_valid_rows
-from energy_document_pipeline.ingest.pdf_digital import extract_fields
+from energy_document_pipeline.ingest.extract import extract_fields_auto
 from energy_document_pipeline.standardize.compute import compute_csv_value
 from energy_document_pipeline.standardize.convert import parse_french_number
 from energy_document_pipeline.standardize.fields import load_fields
@@ -48,7 +48,7 @@ def build_report(
     fields_path: Path = FIELDS_PATH,
 ) -> list[ComparisonResult]:
     fields = load_fields(fields_path)
-    extracted = extract_fields(pdf_path)
+    extracted = extract_fields_auto(pdf_path)
     valid_rows = load_valid_rows(csv_path, quarantine_path)
 
     results = []
