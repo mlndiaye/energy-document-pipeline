@@ -12,7 +12,16 @@ from energy_document_pipeline.standardize.compute import compute_csv_value
 from energy_document_pipeline.standardize.convert import parse_french_number
 from energy_document_pipeline.standardize.fields import CsvFieldSpec, FieldDefinition, PdfFieldSpec
 
-SUM_COLUMNS = ["fioul", "charbon", "gaz", "nucleaire", "eolien", "solaire", "hydraulique", "bioenergies"]
+SUM_COLUMNS = [
+    "fioul",
+    "charbon",
+    "gaz",
+    "nucleaire",
+    "eolien",
+    "solaire",
+    "hydraulique",
+    "bioenergies",
+]
 
 
 def _build_fixture_pdf(path: Path) -> None:
