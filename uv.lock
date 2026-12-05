@@ -361,8 +361,10 @@ dependencies = [
     { name = "httpx" },
     { name = "pandas" },
     { name = "pandera" },
+    { name = "pdf2image" },
     { name = "pdfplumber" },
     { name = "pydantic" },
+    { name = "pytesseract" },
     { name = "pyyaml" },
     { name = "typer" },
 ]
@@ -370,6 +372,7 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "fpdf2" },
+    { name = "numpy" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -378,10 +381,13 @@ dev = [
 requires-dist = [
     { name = "fpdf2", marker = "extra == 'dev'" },
     { name = "httpx" },
+    { name = "numpy", marker = "extra == 'dev'" },
     { name = "pandas" },
     { name = "pandera" },
+    { name = "pdf2image" },
     { name = "pdfplumber" },
     { name = "pydantic" },
+    { name = "pytesseract" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
     { name = "ruff", marker = "extra == 'dev'" },
@@ -711,6 +717,18 @@ wheels = [
 ]
 
 [[package]]
+name = "pdf2image"
+version = "1.17.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pillow" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a0/8e/d9244ea63c6d339e6d9b8d742d2d9e74374e5e38f4637634917658fd01ac/pdf2image-1.17.1.tar.gz", hash = "sha256:8b78401a5536f794da666a1f4002befc2d5898bd4c14b819a05cca16865425c8", size = 13065, upload-time = "2026-11-26T18:48:48.564Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2d/ef/04d01506cacea8e43891fe6d5f2ebe85336c5b56950cf1c2635ac836523b/pdf2image-1.17.1-py3-none-any.whl", hash = "sha256:d6afb16cf8558f494ec92142ab6ca03dff4f646faca5d7951af3412aa5c731f8", size = 11795, upload-time = "2026-11-26T18:48:47.645Z" },
+]
+
+[[package]]
 name = "pdfminer-six"
 version = "20260107"
 source = { registry = "https://pypi.org/simple" }
@@ -992,6 +1010,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/8b/3b/37e7bfcb6a51e967e7a4c6e3698c73548f4455176c7e352a31ee7011c2dc/pypdfium2-5.15.2-py3-none-win32.whl", hash = "sha256:4cfc5ae26b600f92c5be0a0dccb949c10bd8bd3c93e440b75a362f9c1453fd93", size = 4015242, upload-time = "2026-11-09T15:33:22.919Z" },
     { url = "https://files.pythonhosted.org/packages/fe/7f/8aa446529fa14523e5c18f89e823afc95526689f76a75efe68a82a10d850/pypdfium2-5.15.2-py3-none-win_amd64.whl", hash = "sha256:74d1bace34fb01c660d0b64344d5a4b7d276942b7c6623c88ab59ea21c5acfbd", size = 4187589, upload-time = "2026-11-09T15:33:24.718Z" },
     { url = "https://files.pythonhosted.org/packages/e7/20/edc21f0b086aba3162a33e5725a4f224dcabb46f67a051e1a1be81e3cbbc/pypdfium2-5.15.2-py3-none-win_arm64.whl", hash = "sha256:a20398367f188eb817be156bfd00077dcb5f8ad06c093849f3fa70b8087b4a87", size = 3907705, upload-time = "2026-11-09T15:33:26.624Z" },
+]
+
+[[package]]
+name = "pytesseract"
+version = "0.3.13"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "packaging" },
+    { name = "pillow" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9f/a6/7d679b83c285974a7cb94d739b461fa7e7a9b17a3abfd7bf6cbc5c2394b0/pytesseract-0.3.13.tar.gz", hash = "sha256:4bf5f880c99406f52a3cfc2633e42d9dc67615e69d8a509d74867d3baddb5db9", size = 17689, upload-time = "2024-08-16T02:33:56.762Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7a/33/8312d7ce74670c9d39a532b2c246a853861120486be9443eebf048043637/pytesseract-0.3.13-py3-none-any.whl", hash = "sha256:7a99c6c2ac598360693d83a416e36e0b33a67638bb9d77fdcac094a3589d4b34", size = 14705, upload-time = "2024-08-16T02:36:10.09Z" },
 ]
 
 [[package]]

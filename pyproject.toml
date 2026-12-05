@@ -10,10 +10,12 @@ dependencies = [
     "pydantic",
     "typer",
     "httpx",
+    "pytesseract",
+    "pdf2image",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "fpdf2"]
+dev = ["pytest", "ruff", "fpdf2", "numpy"]
 
 [project.scripts]
 energy-doc-pipeline = "energy_document_pipeline.cli:app"
