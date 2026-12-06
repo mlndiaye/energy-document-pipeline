@@ -5,19 +5,26 @@ chain for heterogeneous technical documents (PDF reports, Excel/CSV files) from 
 ODRÉ, with full traceability from each loaded value back to its source file, page and
 extracted text.
 
-**Status: phase 2 of 5** — a minimal end-to-end chain (one digital PDF + one CSV) plus a
-digital/scanned OCR router, proven before extending to LLM-based extraction, a DuckDB
-warehouse and a Streamlit interface. See `docs/decisions/` for the reasoning behind each
-decision and `PROJECT_NOTES.md` for the current state and known limitations.
+**Status: phase 3 of 5** — a minimal end-to-end chain (one digital PDF + one CSV), a
+digital/scanned OCR router, and generic LLM-based field extraction, proven before
+extending to a DuckDB warehouse and a Streamlit interface. See `docs/decisions/` for the
+reasoning behind each decision and `PROJECT_NOTES.md` for the current state and known
+limitations.
 
 ## What it does today
 
 Downloads RTE's 2024 "Bilan électrique" report and the matching éCO2mix national
-dataset, extracts two headline figures from the PDF (total production, nuclear share of
-production) — routing each page to digital text extraction or, if the page has no text
-layer, to Tesseract OCR — recomputes the same two figures from the raw CSV, and reports
-both the comparison and the measured gap — without ever silently correcting a doubtful
-value.
+dataset, extracts three headline figures from the PDF (total production, nuclear share,
+wind share of production) using a local LLM (Ollama) guided by each field's name and
+aliases — routing each page to digital text extraction or, if the page has no text layer,
+to Tesseract OCR first — cross-checks the LLM's output against a deterministic regex
+baseline on the two fields it can read, recomputes all three figures from the raw CSV,
+and reports every comparison. Anything doubtful (a disagreement, a missing or non-numeric
+field, or a PDF/CSV gap beyond tolerance) is appended to a human review queue instead of
+being silently accepted or corrected. On this project's real document, the LLM's raw
+extraction is actually wrong on all 3 fields (see `PROJECT_NOTES.md`) — demonstrating
+that the review queue, not the LLM's accuracy, is what currently guarantees no bad value
+reaches the report unflagged.
 
 ## Sources and licensing
 
