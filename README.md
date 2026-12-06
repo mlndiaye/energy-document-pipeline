@@ -5,11 +5,11 @@ chain for heterogeneous technical documents (PDF reports, Excel/CSV files) from 
 ODRÉ, with full traceability from each loaded value back to its source file, page and
 extracted text.
 
-**Status: phase 4 of 5** — a minimal end-to-end chain (one digital PDF + one CSV), a
-digital/scanned OCR router, generic LLM-based field extraction with unanimous
-cross-page agreement, and a DuckDB warehouse accumulating run history, proven before
-extending to a Streamlit interface. See `docs/decisions/` for the reasoning behind each
-decision and `PROJECT_NOTES.md` for the current state and known limitations.
+**Status: phase 5 of 5 (complete)** — a minimal end-to-end chain (one digital PDF + one
+CSV), a digital/scanned OCR router, generic LLM-based field extraction with unanimous
+cross-page agreement, a DuckDB warehouse accumulating run history, and a Streamlit demo
+interface on top of it. See `docs/decisions/` for the reasoning behind each decision and
+`PROJECT_NOTES.md` for the current state and known limitations.
 
 ## What it does today
 
@@ -58,6 +58,27 @@ uv sync --extra dev
 uv run energy-doc-pipeline run
 uv run energy-doc-pipeline evaluate  # metrics over all accumulated runs
 ```
+
+## Interface
+
+```bash
+uv run streamlit run app/streamlit_app.py
+```
+
+Four pages, reusing the CLI's code in-process (no duplicated logic):
+
+- **Résultats** — latest (or any past) run's per-field table, and a button to trigger a
+  new run directly from the UI.
+- **Traçabilité** — every regex/LLM candidate collected for a given field and run, by
+  page, with its accepted/rejected status — where a page-level disagreement becomes
+  visible.
+- **File de revue** — every item sent to review for a given run.
+- **Historique** — resolution-rate trend per field across accumulated runs, and the
+  global review rate.
+
+The app and the CLI cannot touch `data/warehouse.duckdb` at the same time (see
+`PROJECT_NOTES.md`) — stop the Streamlit server before running `evaluate` or another
+script against the warehouse.
 
 ## Known limitations
 

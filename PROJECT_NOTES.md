@@ -61,7 +61,7 @@ including a documented improvement idea (dropping the early exit) left for phase
 Requires a local Ollama server with `llama3.1:8b` pulled, in addition to the phase-1/2
 dependencies.
 
-## Phase 4 (current): unanimous page agreement, and the DuckDB warehouse
+## Phase 4: unanimous page agreement, and the DuckDB warehouse
 
 Fixed the phase-3 page-scanning strategy: `extract_fields_from_pdf` no longer stops at
 the first `found=true` answer. It scans every page, collects every numeric candidate per
@@ -95,10 +95,33 @@ different value makes the field ambiguous. See
 Adds `duckdb` to the phase-1/2/3 dependencies; no new system dependency (it's a Python
 library, no server to run).
 
-## Planned scope
+## Phase 5 (current): Streamlit demo interface
 
-- Phase 5: Streamlit interface (document upload, results with traceability, review
-  queue).
+Added a Streamlit UI (`app/`) reusing the existing package in-process (no subprocess,
+no duplicated data access): `st.navigation`/`st.Page` across 4 pages — Résultats (run
+selector, per-field table, a button to trigger a real run from the UI), Traçabilité
+(full regex/LLM candidate lineage per field and run), File de revue, and Historique
+(resolution-rate trend per field over time via `st.altair_chart`, global review rate).
+
+`cli.py::run()` was refactored to extract `execute_pipeline_run()` (pure I/O
+orchestration, no new decision logic), reused by both the CLI command and
+`app/services.trigger_run()`, which wraps it with `httpx.HTTPError` handling so a
+network or Ollama failure surfaces as a clean `st.error(...)` instead of a crash. The
+regex/LLM agreement status shown in Traçabilité is derived from the `lignée` table at
+display time, not persisted as a new warehouse column — it was already fully
+reconstructible from existing data.
+
+Verified end-to-end in a real browser against the real warehouse: all 4 pages render
+correctly on the 2 runs already accumulated in phase 4, and a 3rd run was triggered for
+real from the UI's button (local Ollama) — the cache invalidated correctly and the new
+run appeared selected by default without a manual page reload. See
+`docs/decisions/0005-streamlit-demo-interface.md`, including a limitation discovered
+during this verification: DuckDB refuses any external connection — even read-only —
+to the warehouse file while the Streamlit app holds its cached connection open.
+
+Adds `streamlit` and `altair` (already transitive via `streamlit`, now explicit since
+`app/pages/historique.py` imports it directly) to the dependencies; no new system
+dependency.
 
 ## Known limitations
 
@@ -115,7 +138,12 @@ library, no server to run).
   (zero wrong value silently accepted), but the LLM extraction itself resolves 0% of
   fields out of the box on this narrative-heavy document. See
   `docs/decisions/0004-llm-page-agreement-and-duckdb-warehouse.md`.
-- With only a couple of accumulated runs, the warehouse's evaluation metrics
-  (`evaluate` command) are not yet informative — per-field precision is undefined when no
-  value has ever been resolved, and the review rate is binary (0% or 100%) per field.
-  Their value grows with the number of accumulated runs over time.
+- With only a few accumulated runs, the warehouse's evaluation metrics (`evaluate`
+  command and the Historique page) are not yet informative — per-field precision is
+  undefined when no value has ever been resolved, and the review rate is binary (0% or
+  100%) per field. Their value grows with the number of accumulated runs over time.
+- The Streamlit app and the CLI cannot access `data/warehouse.duckdb` at the same time:
+  DuckDB locks the file exclusively per process, so the CLI's `evaluate` command (or any
+  other script touching the warehouse) fails while the Streamlit app is running, even
+  for a read-only connection. Documented as an accepted single-user demo-tool limitation
+  in `docs/decisions/0005-streamlit-demo-interface.md`, not handled.
