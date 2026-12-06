@@ -6,6 +6,8 @@ from dataclasses import dataclass
 PRODUCTION_TOTALE_PATTERN = re.compile(r"Production totale\s*:\s*([\d,]+)\s*TWh")
 PART_NUCLEAIRE_PATTERN = re.compile(r"Nucléaire\s*\n([\d,]+)\s*TWh\s*/\s*([\d,]+)\s*%")
 
+REGEX_COVERED_FIELD_IDS = frozenset({"production_totale_annuelle", "part_nucleaire_production"})
+
 
 @dataclass
 class ExtractedValue:

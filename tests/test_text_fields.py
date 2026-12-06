@@ -1,4 +1,4 @@
-from energy_document_pipeline.ingest.text_fields import match_fields_in_text
+from energy_document_pipeline.ingest.text_fields import REGEX_COVERED_FIELD_IDS, match_fields_in_text
 
 
 def test_match_fields_in_text_finds_production_totale() -> None:
@@ -32,3 +32,9 @@ def test_match_fields_in_text_finds_nothing_in_unrelated_text() -> None:
     found = match_fields_in_text("Ceci est un texte sans rapport.")
 
     assert found == {}
+
+
+def test_regex_covered_field_ids_contains_the_two_phase1_fields() -> None:
+    assert REGEX_COVERED_FIELD_IDS == frozenset(
+        {"production_totale_annuelle", "part_nucleaire_production"}
+    )
