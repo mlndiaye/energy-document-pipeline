@@ -13,6 +13,7 @@ dependencies = [
     "pytesseract",
     "pdf2image",
     "python-dotenv",
+    "duckdb>=2.0.1",
 ]
 
 [project.optional-dependencies]
