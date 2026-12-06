@@ -1,19 +1,28 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
+import os
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
 import typer
+from dotenv import load_dotenv
 
+from energy_document_pipeline.checks.agreement import AgreementResult, compare_extraction_methods
 from energy_document_pipeline.checks.compare import ComparisonResult, compare
+from energy_document_pipeline.checks.review_queue import ReviewItem, write_review_queue
 from energy_document_pipeline.collect.download import fetch_source
 from energy_document_pipeline.ingest.csv_excel import load_valid_rows
 from energy_document_pipeline.ingest.extract import extract_fields_auto
+from energy_document_pipeline.ingest.llm_extract import LlmFieldResult, extract_fields_from_pdf
 from energy_document_pipeline.standardize.compute import compute_csv_value
 from energy_document_pipeline.standardize.convert import parse_french_number
 from energy_document_pipeline.standardize.fields import load_fields
+
+load_dotenv()
 
 PDF_SOURCE_URL = (
     "https://assets.rte-france.com/analyse-et-donnees/2025-09/"
@@ -36,8 +45,18 @@ CSV_LICENSE_NOTE = (
 
 DATA_DIR = Path("data")
 FIELDS_PATH = Path(__file__).parent / "standardize" / "fields.yaml"
+DEFAULT_OLLAMA_HOST = "http://localhost:11434"
+DEFAULT_OLLAMA_MODEL = "llama3.1:8b"
 
 app = typer.Typer()
+
+
+@dataclass
+class BuildReportResult:
+    comparisons: list[ComparisonResult]
+    agreements: list[AgreementResult]
+    review_items: list[ReviewItem]
+    llm_results: dict[str, LlmFieldResult]
 
 
 def build_report(
@@ -46,17 +65,67 @@ def build_report(
     quarantine_path: Path,
     tolerance_pct: float = 1.0,
     fields_path: Path = FIELDS_PATH,
-) -> list[ComparisonResult]:
+    llm_model: str | None = None,
+    llm_host: str | None = None,
+    llm_client: Callable[[str, dict], dict] | None = None,
+) -> BuildReportResult:
+    model = llm_model or os.environ.get("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    host = llm_host or os.environ.get("OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+
     fields = load_fields(fields_path)
-    extracted = extract_fields_auto(pdf_path)
+    regex_results = extract_fields_auto(pdf_path)
+    llm_kwargs = {} if llm_client is None else {"client": llm_client}
+    llm_results = extract_fields_from_pdf(pdf_path, fields, model=model, host=host, **llm_kwargs)
     valid_rows = load_valid_rows(csv_path, quarantine_path)
 
-    results = []
+    now = datetime.now(UTC).isoformat()
+    review_items: list[ReviewItem] = []
+
+    agreements = compare_extraction_methods(regex_results, llm_results)
+    for agreement in agreements:
+        if agreement.status == "DISAGREE":
+            review_items.append(
+                ReviewItem(
+                    field_id=agreement.field_id,
+                    reason="regex_llm_disagreement",
+                    details={
+                        "regex_value": str(agreement.regex_value),
+                        "llm_value": str(agreement.llm_value),
+                    },
+                    flagged_at=now,
+                )
+            )
+
+    comparisons: list[ComparisonResult] = []
     for field_id, field in fields.items():
-        pdf_value = parse_french_number(extracted[field_id].raw_value)
+        llm_result = llm_results.get(field_id)
+        if llm_result is None or not llm_result.found:
+            review_items.append(
+                ReviewItem(field_id=field_id, reason="llm_not_found", details={}, flagged_at=now)
+            )
+            continue
+
+        pdf_value = parse_french_number(llm_result.raw_value)
         csv_value = compute_csv_value(field, valid_rows)
-        results.append(compare(field_id, pdf_value, csv_value, tolerance_pct))
-    return results
+        comparison = compare(field_id, pdf_value, csv_value, tolerance_pct)
+        comparisons.append(comparison)
+
+        if comparison.status == "DOUTEUX":
+            review_items.append(
+                ReviewItem(
+                    field_id=field_id,
+                    reason="pdf_csv_tolerance_exceeded",
+                    details={"pdf_value": str(pdf_value), "csv_value": str(csv_value)},
+                    flagged_at=now,
+                )
+            )
+
+    return BuildReportResult(
+        comparisons=comparisons,
+        agreements=agreements,
+        review_items=review_items,
+        llm_results=llm_results,
+    )
 
 
 @app.command()
@@ -76,25 +145,42 @@ def run(tolerance_pct: float = 1.0) -> None:
         license_note=CSV_LICENSE_NOTE,
     )
 
-    results = build_report(
+    report = build_report(
         pdf_path=Path(pdf_meta.local_path),
         csv_path=Path(csv_meta.local_path),
         quarantine_path=DATA_DIR / "quarantine" / "eco2mix-national-2024.csv",
         tolerance_pct=tolerance_pct,
     )
 
-    header = f"{'champ':<30}{'valeur_pdf':>15}{'valeur_csv':>15}{'ecart_%':>10}  statut"
+    agreement_by_field = {a.field_id: a.status for a in report.agreements}
+
+    header = f"{'champ':<30}{'valeur_pdf':>15}{'valeur_csv':>15}{'ecart_%':>10}  statut      accord_regex"
     typer.echo(header)
-    for r in results:
+    for r in report.comparisons:
+        accord = agreement_by_field.get(r.field_id, "-")
         typer.echo(
             f"{r.field_id:<30}{r.pdf_value:>15.2f}{r.csv_value:>15.2f}"
-            f"{r.relative_diff_pct:>10.2f}  {r.status}"
+            f"{r.relative_diff_pct:>10.2f}  {r.status:<10}  {accord}"
         )
+
+    found_field_ids = {r.field_id for r in report.comparisons}
+    for field_id in report.llm_results:
+        if field_id not in found_field_ids:
+            typer.echo(f"{field_id:<30}{'NON_TROUVE':>15}")
+
+    review_path = DATA_DIR / "review" / "review_queue.jsonl"
+    write_review_queue(report.review_items, review_path)
 
     report_path = DATA_DIR / "reports" / "latest_report.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps([asdict(r) for r in results], indent=2, ensure_ascii=False))
+    report_path.write_text(
+        json.dumps([asdict(r) for r in report.comparisons], indent=2, ensure_ascii=False)
+    )
     typer.echo(f"\nRapport écrit dans {report_path}")
+    if report.review_items:
+        typer.echo(f"{len(report.review_items)} valeur(s) envoyée(s) en revue -> {review_path}")
+    else:
+        typer.echo("Aucune valeur envoyée en revue.")
 
 
 if __name__ == "__main__":
