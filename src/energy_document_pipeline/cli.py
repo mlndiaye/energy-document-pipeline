@@ -105,7 +105,19 @@ def build_report(
             )
             continue
 
-        pdf_value = parse_french_number(llm_result.raw_value)
+        try:
+            pdf_value = parse_french_number(llm_result.raw_value)
+        except ValueError:
+            review_items.append(
+                ReviewItem(
+                    field_id=field_id,
+                    reason="llm_invalid_value",
+                    details={"raw_value": llm_result.raw_value},
+                    flagged_at=now,
+                )
+            )
+            continue
+
         csv_value = compute_csv_value(field, valid_rows)
         comparison = compare(field_id, pdf_value, csv_value, tolerance_pct)
         comparisons.append(comparison)

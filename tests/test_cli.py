@@ -35,9 +35,21 @@ def _client_returning(content: dict) -> Callable[[str, dict], dict]:
 
 
 _AGREEING_CONTENT = {
-    "production_totale_annuelle": {"found": True, "raw_value": "0,1", "source_excerpt": "x"},
-    "part_nucleaire_production": {"found": True, "raw_value": "80,0", "source_excerpt": "x"},
-    "part_eolien_production": {"found": True, "raw_value": "6,0", "source_excerpt": "x"},
+    "production_totale_annuelle": {
+        "found": True,
+        "raw_value": "0,1",
+        "source_excerpt": "Production totale : 0,1 TWh",
+    },
+    "part_nucleaire_production": {
+        "found": True,
+        "raw_value": "80,0",
+        "source_excerpt": "Nucléaire 0,08 TWh / 80,0 %",
+    },
+    "part_eolien_production": {
+        "found": True,
+        "raw_value": "6,0",
+        "source_excerpt": "Éolien : 6,0 %",
+    },
 }
 
 
@@ -83,7 +95,11 @@ def test_build_report_flags_disagreement_for_review(tmp_path: Path) -> None:
 
     disagreeing_content = {
         **_AGREEING_CONTENT,
-        "production_totale_annuelle": {"found": True, "raw_value": "0,2", "source_excerpt": "x"},
+        "production_totale_annuelle": {
+            "found": True,
+            "raw_value": "0,2",
+            "source_excerpt": "Production totale : 0,2 TWh",
+        },
     }
 
     report = build_report(

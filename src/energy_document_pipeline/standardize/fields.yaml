@@ -7,6 +7,9 @@ production_totale_annuelle:
   pdf:
     aliases: ["production totale", "production d'électricité"]
     unit: TWh
+    description: >-
+      La quantité totale d'électricité PRODUITE en France sur l'année (pas la
+      consommation, pas un chiffre de couverture de la consommation).
 
 part_nucleaire_production:
   unit_pivot: "%"
@@ -18,6 +21,10 @@ part_nucleaire_production:
   pdf:
     aliases: ["nucléaire", "part du nucléaire"]
     unit: "%"
+    description: >-
+      La part du NUCLÉAIRE dans la production totale d'électricité (pas la part
+      de couverture de la consommation par l'ensemble des énergies décarbonées,
+      pas un pourcentage lié à une autre filière).
 
 part_eolien_production:
   unit_pivot: "%"
@@ -29,3 +36,7 @@ part_eolien_production:
   pdf:
     aliases: ["éolien", "part de l'éolien"]
     unit: "%"
+    description: >-
+      La part de l'ÉOLIEN (le vent) dans la production totale d'électricité
+      (pas un pourcentage global de couverture de la consommation par les
+      énergies décarbonées, pas une autre filière).

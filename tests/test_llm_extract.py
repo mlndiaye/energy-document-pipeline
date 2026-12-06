@@ -59,6 +59,28 @@ def test_extract_fields_with_llm_parses_structured_response() -> None:
     assert results["part_nucleaire_production"].found is False
 
 
+def test_extract_fields_with_llm_rejects_hallucinated_value_not_in_excerpt() -> None:
+    def hallucinating_client(host: str, payload: dict) -> dict:
+        content = {
+            "production_totale_annuelle": {
+                "found": True,
+                "raw_value": "95",
+                "source_excerpt": "Production totale : 539,0 TWh",
+            }
+        }
+        return {"message": {"content": json.dumps(content)}}
+
+    results = extract_fields_with_llm(
+        text="Production totale : 539,0 TWh",
+        fields={"production_totale_annuelle": FIELDS["production_totale_annuelle"]},
+        model="llama3.1:8b",
+        host="http://localhost:11434",
+        client=hallucinating_client,
+    )
+
+    assert results["production_totale_annuelle"].found is False
+
+
 def test_extract_fields_with_llm_sends_host_and_built_payload_to_client() -> None:
     received = {}
 

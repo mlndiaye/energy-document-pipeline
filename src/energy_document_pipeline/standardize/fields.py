@@ -17,6 +17,7 @@ class CsvFieldSpec(BaseModel):
 class PdfFieldSpec(BaseModel):
     aliases: list[str]
     unit: str
+    description: str | None = None
 
 
 class FieldDefinition(BaseModel):

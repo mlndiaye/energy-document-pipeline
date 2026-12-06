@@ -12,7 +12,7 @@ class AgreementResult:
     field_id: str
     regex_value: float | None
     llm_value: float | None
-    status: str  # "AGREE" | "DISAGREE" | "LLM_NOT_FOUND"
+    status: str  # "AGREE" | "DISAGREE" | "LLM_NOT_FOUND" | "LLM_INVALID_VALUE"
 
 
 def compare_extraction_methods(
@@ -29,8 +29,13 @@ def compare_extraction_methods(
 
         llm_result = llm_results.get(field_id)
         if llm_result is not None and llm_result.found:
-            llm_value = parse_french_number(llm_result.raw_value)
-            status = "AGREE" if regex_value == llm_value else "DISAGREE"
+            try:
+                llm_value = parse_french_number(llm_result.raw_value)
+            except ValueError:
+                llm_value = None
+                status = "LLM_INVALID_VALUE"
+            else:
+                status = "AGREE" if regex_value == llm_value else "DISAGREE"
         else:
             llm_value = None
             status = "LLM_NOT_FOUND"

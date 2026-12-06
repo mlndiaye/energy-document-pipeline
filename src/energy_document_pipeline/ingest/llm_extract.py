@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import httpx
@@ -13,12 +13,18 @@ from energy_document_pipeline.standardize.fields import FieldDefinition
 
 SYSTEM_PROMPT = (
     "Tu extrais des valeurs numeriques d'un texte issu d'un rapport energetique francais. "
-    "Pour chaque champ demande, tu recois son unite attendue et des synonymes. Donne "
-    "found=true seulement si le champ apparait explicitement dans le texte. raw_value doit "
-    "etre UNIQUEMENT le nombre dans l'unite demandee pour ce champ, ecrit exactement comme "
-    "dans le texte (virgule decimale francaise), SANS le symbole d'unite ni aucun autre "
-    "texte. source_excerpt est le fragment de texte source qui justifie la valeur. Si "
-    "absent, found=false et les autres champs sont des chaines vides."
+    "Pour chaque champ demande, tu recois son unite attendue et des synonymes. "
+    "found=true UNIQUEMENT si le texte contient un CHIFFRE PRECIS exprime dans l'unite "
+    "attendue et explicitement associe a ce champ (une statistique cle ou une valeur de "
+    "tableau, pas juste le sujet mentionne en passant). Une phrase narrative qui evoque le "
+    "theme sans donner de chiffre precis pour CE champ ne compte pas : found=false dans ce "
+    "cas, meme si des mots du champ ou de ses synonymes apparaissent dans le texte. Ne "
+    "confonds pas un pourcentage qui concerne un autre sujet (ex: part de couverture de la "
+    "consommation, part d'une autre filiere) avec le champ demande. raw_value doit etre "
+    "UNIQUEMENT le nombre dans l'unite demandee pour ce champ, ecrit exactement comme dans "
+    "le texte (virgule decimale francaise), SANS le symbole d'unite ni aucun autre texte. "
+    "source_excerpt est le fragment de texte source qui justifie la valeur. Si absent, "
+    "found=false et les autres champs sont des chaines vides."
 )
 
 OllamaClient = Callable[[str, dict], dict]
@@ -59,8 +65,17 @@ def _build_user_prompt(text: str, fields: dict[str, FieldDefinition]) -> str:
     lines = [f'Texte source:\n"{text}"\n\nChamps a chercher:']
     for field_id, field in fields.items():
         aliases = ", ".join(f'"{alias}"' for alias in field.pdf.aliases)
-        lines.append(f"- {field_id}, unite attendue: {field.pdf.unit} (synonymes: {aliases})")
+        line = f"- {field_id}, unite attendue: {field.pdf.unit} (synonymes: {aliases})"
+        if field.pdf.description:
+            line += f" — {field.pdf.description}"
+        lines.append(line)
     return "\n".join(lines)
+
+
+def _reject_hallucinated_value(result: LlmFieldResult) -> LlmFieldResult:
+    if result.found and result.raw_value not in result.source_excerpt:
+        return replace(result, found=False)
+    return result
 
 
 def extract_fields_with_llm(
@@ -84,11 +99,13 @@ def extract_fields_with_llm(
     content = json.loads(response["message"]["content"])
 
     return {
-        field_id: LlmFieldResult(
-            field_id=field_id,
-            found=content[field_id]["found"],
-            raw_value=content[field_id]["raw_value"],
-            source_excerpt=content[field_id]["source_excerpt"],
+        field_id: _reject_hallucinated_value(
+            LlmFieldResult(
+                field_id=field_id,
+                found=content[field_id]["found"],
+                raw_value=content[field_id]["raw_value"],
+                source_excerpt=content[field_id]["source_excerpt"],
+            )
         )
         for field_id in fields
     }
