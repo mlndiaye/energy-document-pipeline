@@ -35,6 +35,9 @@ permitted, which is why raw files stay out of version control.
 - `tesseract` with the French language pack, for OCR on scanned pages:
   `brew install tesseract tesseract-lang` (macOS).
 - `poppler`, for PDF-to-image rendering: `brew install poppler` (macOS).
+- [Ollama](https://ollama.com) running locally with the `llama3.1:8b` model pulled, for
+  LLM-based field extraction: `ollama pull llama3.1:8b`. Override the host/model via
+  `OLLAMA_HOST` / `OLLAMA_MODEL` in `.env` (see `.env.example`).
 
 ## Running it
 

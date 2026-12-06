@@ -12,6 +12,7 @@ dependencies = [
     "httpx",
     "pytesseract",
     "pdf2image",
+    "python-dotenv",
 ]
 
 [project.optional-dependencies]
