@@ -37,7 +37,7 @@ pass the same PDF/CSV comparison as phase 1. See
 Requires `tesseract` + `tesseract-lang` (Homebrew) in addition to the phase-1 Python
 dependencies.
 
-## Phase 3 (current): LLM extraction as the generic, measured extraction method
+## Phase 3: LLM extraction as the generic, measured extraction method
 
 Added `ingest/llm_extract.py` (Ollama, `llama3.1:8b`, structured JSON output) as the
 generic extraction method — it reads any field defined in `fields.yaml` via its
@@ -61,11 +61,42 @@ including a documented improvement idea (dropping the early exit) left for phase
 Requires a local Ollama server with `llama3.1:8b` pulled, in addition to the phase-1/2
 dependencies.
 
+## Phase 4 (current): unanimous page agreement, and the DuckDB warehouse
+
+Fixed the phase-3 page-scanning strategy: `extract_fields_from_pdf` no longer stops at
+the first `found=true` answer. It scans every page, collects every numeric candidate per
+field (page, value, source excerpt), and only accepts a value when **all** candidates
+agree. Any disagreement marks the field `ambiguous`, keeps the full candidate list, and
+routes it to the review queue (`llm_ambiguous_across_pages`) instead of guessing which
+page is right — two generic page-selection heuristics (first match, number-density per
+page) were tested empirically beforehand and neither reliably picked the correct page on
+the real document.
+
+Added the DuckDB warehouse (`data/warehouse.duckdb`, not committed) with 5 tables:
+`documents` (deduplicated by SHA-256), `runs`, `mesures` (one row per field per run),
+`lignée` (every regex/LLM candidate, accepted or not, with its page number — the full
+disagreement trail), `revue`. History accumulates across runs; nothing is overwritten.
+The existing JSON/JSONL report files are kept alongside the warehouse, not replaced. A
+new `evaluate` command computes per-field precision, missing-value rate, and review rate
+by SQL over the accumulated history.
+
+**Measured honestly on the real document, still 0/3 fields resolved** — but the diagnosis
+changed: the correct value (page 7) is always present among the collected candidates, but
+13, 4, and 7 distinct candidate values respectively were collected across the document's
+26 pages for the 3 fields, so the unanimous-agreement requirement rejects every field. The
+review rate on this run is 100%, and per-field precision is undefined (no resolved value
+yet in the accumulated history). What changed for the better: a class of error that could
+previously slip through phase 3 undetected — a wrong value that is `found=true` with a
+numeric `raw_value` genuinely present in its own `source_excerpt` (so the anti-hallucination
+guard doesn't catch it) — is now always caught, because any other page proposing a
+different value makes the field ambiguous. See
+`docs/decisions/0004-llm-page-agreement-and-duckdb-warehouse.md` for the full detail.
+
+Adds `duckdb` to the phase-1/2/3 dependencies; no new system dependency (it's a Python
+library, no server to run).
+
 ## Planned scope
 
-- Phase 4: DuckDB warehouse (documents, mesures, lineage, revue tables), evaluation
-  (per-field precision, missing-value rate, review rate) — also a natural place to
-  revisit the LLM page-scanning strategy (see phase 3 known limitation below).
 - Phase 5: Streamlit interface (document upload, results with traceability, review
   queue).
 
@@ -76,10 +107,15 @@ dependencies.
 - The exact open-data licence of the ODRÉ éCO2mix dataset was not conclusively confirmed
   during design; the project applies the strictest terms found (cite the source, never
   redistribute raw files) until confirmed otherwise.
-- The LLM extraction's page-scanning strategy (stop at the first `found=true`) is too
-  eager on this real document: it confuses the requested field with a similarly-themed
-  but different figure found earlier in the narrative pages, well before the structured
-  statistics page. On this project's one real document, the review queue ends up
-  catching all 3 fields rather than confirming them — the control works, but the LLM
-  extraction itself is not accurate out of the box. Not fixed in phase 3; see
-  `docs/decisions/0003-llm-extraction-as-generic-baseline.md`.
+- The LLM extraction's page-scanning strategy was fixed in phase 4 (unanimous agreement
+  across all pages instead of stopping at the first `found=true`), but the underlying
+  accuracy problem is not: on this project's one real document, every page-level
+  candidate still disagrees with at least one other page for all 3 fields, so the review
+  queue ends up catching all 3 fields rather than confirming them. The control works
+  (zero wrong value silently accepted), but the LLM extraction itself resolves 0% of
+  fields out of the box on this narrative-heavy document. See
+  `docs/decisions/0004-llm-page-agreement-and-duckdb-warehouse.md`.
+- With only a couple of accumulated runs, the warehouse's evaluation metrics
+  (`evaluate` command) are not yet informative — per-field precision is undefined when no
+  value has ever been resolved, and the review rate is binary (0% or 100%) per field.
+  Their value grows with the number of accumulated runs over time.

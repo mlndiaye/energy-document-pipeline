@@ -5,11 +5,11 @@ chain for heterogeneous technical documents (PDF reports, Excel/CSV files) from 
 ODRÉ, with full traceability from each loaded value back to its source file, page and
 extracted text.
 
-**Status: phase 3 of 5** — a minimal end-to-end chain (one digital PDF + one CSV), a
-digital/scanned OCR router, and generic LLM-based field extraction, proven before
-extending to a DuckDB warehouse and a Streamlit interface. See `docs/decisions/` for the
-reasoning behind each decision and `PROJECT_NOTES.md` for the current state and known
-limitations.
+**Status: phase 4 of 5** — a minimal end-to-end chain (one digital PDF + one CSV), a
+digital/scanned OCR router, generic LLM-based field extraction with unanimous
+cross-page agreement, and a DuckDB warehouse accumulating run history, proven before
+extending to a Streamlit interface. See `docs/decisions/` for the reasoning behind each
+decision and `PROJECT_NOTES.md` for the current state and known limitations.
 
 ## What it does today
 
@@ -19,12 +19,17 @@ wind share of production) using a local LLM (Ollama) guided by each field's name
 aliases — routing each page to digital text extraction or, if the page has no text layer,
 to Tesseract OCR first — cross-checks the LLM's output against a deterministic regex
 baseline on the two fields it can read, recomputes all three figures from the raw CSV,
-and reports every comparison. Anything doubtful (a disagreement, a missing or non-numeric
-field, or a PDF/CSV gap beyond tolerance) is appended to a human review queue instead of
-being silently accepted or corrected. On this project's real document, the LLM's raw
-extraction is actually wrong on all 3 fields (see `PROJECT_NOTES.md`) — demonstrating
-that the review queue, not the LLM's accuracy, is what currently guarantees no bad value
-reaches the report unflagged.
+and reports every comparison. The LLM scans every page and only accepts a value when all
+pages proposing a candidate agree on it; any disagreement keeps the full candidate trail
+and is routed to review instead of guessing which page is right. Anything doubtful (a
+disagreement, a missing or ambiguous field, or a PDF/CSV gap beyond tolerance) is
+appended to a human review queue instead of being silently accepted or corrected. Every
+run is also persisted into a DuckDB warehouse (`data/warehouse.duckdb`, not committed)
+that accumulates history across runs, queryable via the `evaluate` command for per-field
+precision, missing-value rate, and review rate. On this project's real document, the
+LLM's extraction is still unresolved on all 3 fields (see `PROJECT_NOTES.md`) —
+demonstrating that the review queue, not the LLM's accuracy, is what currently guarantees
+no bad value reaches the report unflagged.
 
 ## Sources and licensing
 
@@ -50,7 +55,8 @@ permitted, which is why raw files stay out of version control.
 
 ```bash
 uv sync --extra dev
-uv run energy-doc-pipeline
+uv run energy-doc-pipeline run
+uv run energy-doc-pipeline evaluate  # metrics over all accumulated runs
 ```
 
 ## Known limitations
