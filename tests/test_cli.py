@@ -68,7 +68,7 @@ def test_build_report_matches_on_exact_fixture(tmp_path: Path) -> None:
         llm_client=_client_returning(_AGREEING_CONTENT),
     )
 
-    by_field = {r.field_id: r for r in report.comparisons}
+    by_field = {r.field_id: r for r in report.field_outcomes}
 
     # 4 rows x 50000 MW x 0.5h / 1e6 = 0.1 TWh total, matching the PDF fixture exactly
     assert by_field["production_totale_annuelle"].csv_value == 0.1
@@ -139,6 +139,9 @@ def test_build_report_flags_llm_not_found_without_crashing(tmp_path: Path) -> No
         llm_client=_client_returning(not_found_content),
     )
 
-    assert report.comparisons == []
+    assert len(report.field_outcomes) == 3
+    assert all(fo.status == "NON_RESOLU" for fo in report.field_outcomes)
+    assert {fo.field_id for fo in report.field_outcomes} == set(_AGREEING_CONTENT.keys())
+
     reasons = {item.field_id for item in report.review_items if item.reason == "llm_not_found"}
     assert reasons == set(_AGREEING_CONTENT.keys())

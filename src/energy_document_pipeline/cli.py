@@ -12,12 +12,13 @@ import typer
 from dotenv import load_dotenv
 
 from energy_document_pipeline.checks.agreement import AgreementResult, compare_extraction_methods
-from energy_document_pipeline.checks.compare import ComparisonResult, compare
+from energy_document_pipeline.checks.compare import ComparisonResult, compare, unresolved
 from energy_document_pipeline.checks.review_queue import ReviewItem, write_review_queue
 from energy_document_pipeline.collect.download import fetch_source
 from energy_document_pipeline.ingest.csv_excel import load_valid_rows
 from energy_document_pipeline.ingest.extract import extract_fields_auto
 from energy_document_pipeline.ingest.llm_extract import LlmFieldResult, extract_fields_from_pdf
+from energy_document_pipeline.ingest.text_fields import ExtractedValue
 from energy_document_pipeline.standardize.compute import compute_csv_value
 from energy_document_pipeline.standardize.convert import parse_french_number
 from energy_document_pipeline.standardize.fields import load_fields
@@ -53,10 +54,13 @@ app = typer.Typer()
 
 @dataclass
 class BuildReportResult:
-    comparisons: list[ComparisonResult]
+    field_outcomes: list[ComparisonResult]
     agreements: list[AgreementResult]
     review_items: list[ReviewItem]
+    regex_results: dict[str, ExtractedValue]
     llm_results: dict[str, LlmFieldResult]
+    llm_model: str
+    llm_host: str
 
 
 def build_report(
@@ -96,31 +100,39 @@ def build_report(
                 )
             )
 
-    comparisons: list[ComparisonResult] = []
+    field_outcomes: list[ComparisonResult] = []
     for field_id, field in fields.items():
         llm_result = llm_results.get(field_id)
-        if llm_result is None or not llm_result.found:
-            review_items.append(
-                ReviewItem(field_id=field_id, reason="llm_not_found", details={}, flagged_at=now)
-            )
-            continue
-
-        try:
-            pdf_value = parse_french_number(llm_result.raw_value)
-        except ValueError:
-            review_items.append(
-                ReviewItem(
-                    field_id=field_id,
-                    reason="llm_invalid_value",
-                    details={"raw_value": llm_result.raw_value},
-                    flagged_at=now,
-                )
-            )
-            continue
-
         csv_value = compute_csv_value(field, valid_rows)
+
+        if llm_result is None or not llm_result.found:
+            field_outcomes.append(unresolved(field_id, csv_value))
+            if llm_result is not None and llm_result.ambiguous:
+                review_items.append(
+                    ReviewItem(
+                        field_id=field_id,
+                        reason="llm_ambiguous_across_pages",
+                        details={
+                            "candidates": json.dumps(
+                                [
+                                    {"page_number": c.page_number, "raw_value": c.raw_value}
+                                    for c in llm_result.candidates
+                                ]
+                            )
+                        },
+                        flagged_at=now,
+                    )
+                )
+            else:
+                review_items.append(
+                    ReviewItem(field_id=field_id, reason="llm_not_found", details={}, flagged_at=now)
+                )
+            continue
+
+        # found=True garantit raw_value numérique (invariant posé par extract_fields_from_pdf).
+        pdf_value = parse_french_number(llm_result.raw_value)
         comparison = compare(field_id, pdf_value, csv_value, tolerance_pct)
-        comparisons.append(comparison)
+        field_outcomes.append(comparison)
 
         if comparison.status == "DOUTEUX":
             review_items.append(
@@ -133,10 +145,13 @@ def build_report(
             )
 
     return BuildReportResult(
-        comparisons=comparisons,
+        field_outcomes=field_outcomes,
         agreements=agreements,
         review_items=review_items,
+        regex_results=regex_results,
         llm_results=llm_results,
+        llm_model=model,
+        llm_host=host,
     )
 
 
@@ -168,17 +183,14 @@ def run(tolerance_pct: float = 1.0) -> None:
 
     header = f"{'champ':<30}{'valeur_pdf':>15}{'valeur_csv':>15}{'ecart_%':>10}  statut      accord_regex"
     typer.echo(header)
-    for r in report.comparisons:
+    for r in report.field_outcomes:
         accord = agreement_by_field.get(r.field_id, "-")
+        pdf_str = f"{r.pdf_value:.2f}" if r.pdf_value is not None else "N/A"
+        diff_str = f"{r.relative_diff_pct:.2f}" if r.relative_diff_pct is not None else "N/A"
         typer.echo(
-            f"{r.field_id:<30}{r.pdf_value:>15.2f}{r.csv_value:>15.2f}"
-            f"{r.relative_diff_pct:>10.2f}  {r.status:<10}  {accord}"
+            f"{r.field_id:<30}{pdf_str:>15}{r.csv_value:>15.2f}"
+            f"{diff_str:>10}  {r.status:<10}  {accord}"
         )
-
-    found_field_ids = {r.field_id for r in report.comparisons}
-    for field_id in report.llm_results:
-        if field_id not in found_field_ids:
-            typer.echo(f"{field_id:<30}{'NON_TROUVE':>15}")
 
     review_path = DATA_DIR / "review" / "review_queue.jsonl"
     write_review_queue(report.review_items, review_path)
@@ -186,7 +198,7 @@ def run(tolerance_pct: float = 1.0) -> None:
     report_path = DATA_DIR / "reports" / "latest_report.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(
-        json.dumps([asdict(r) for r in report.comparisons], indent=2, ensure_ascii=False)
+        json.dumps([asdict(r) for r in report.field_outcomes], indent=2, ensure_ascii=False)
     )
     typer.echo(f"\nRapport écrit dans {report_path}")
     if report.review_items:

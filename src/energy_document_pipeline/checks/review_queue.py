@@ -8,7 +8,7 @@ from pathlib import Path
 @dataclass
 class ReviewItem:
     field_id: str
-    reason: str  # "llm_not_found" | "llm_invalid_value" | "regex_llm_disagreement" | "pdf_csv_tolerance_exceeded"
+    reason: str  # "llm_not_found" | "llm_ambiguous_across_pages" | "regex_llm_disagreement" | "pdf_csv_tolerance_exceeded"
     details: dict[str, str]
     flagged_at: str
 
