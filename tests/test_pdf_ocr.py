@@ -7,7 +7,11 @@ from fpdf.enums import XPos, YPos
 from PIL import Image, ImageFilter
 
 from energy_document_pipeline.checks.compare import compare
-from energy_document_pipeline.ingest.pdf_ocr import extract_fields_from_image, render_page_to_image
+from energy_document_pipeline.ingest.pdf_ocr import (
+    extract_fields_from_image,
+    ocr_page_text,
+    render_page_to_image,
+)
 from energy_document_pipeline.standardize.compute import compute_csv_value
 from energy_document_pipeline.standardize.convert import parse_french_number
 from energy_document_pipeline.standardize.fields import CsvFieldSpec, FieldDefinition, PdfFieldSpec
@@ -111,3 +115,13 @@ def test_ocr_extracted_values_pass_the_same_quality_check(tmp_path: Path) -> Non
 
     assert production_result.status == "OK"
     assert nuclear_result.status == "OK"
+
+
+def test_ocr_page_text_reads_rendered_page(tmp_path: Path) -> None:
+    pdf_path = tmp_path / "fixture.pdf"
+    _build_fixture_pdf(pdf_path)
+
+    text = ocr_page_text(pdf_path, page_number=1)
+
+    assert "Production totale : 0,1 TWh" in text
+    assert "80,0" in text

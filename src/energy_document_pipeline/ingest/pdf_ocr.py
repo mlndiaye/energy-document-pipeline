@@ -14,6 +14,11 @@ def render_page_to_image(pdf_path: Path, page_number: int, dpi: int = 300) -> Im
     return pages[0]
 
 
+def ocr_page_text(pdf_path: Path, page_number: int, dpi: int = 300, lang: str = "fra") -> str:
+    image = render_page_to_image(pdf_path, page_number, dpi=dpi)
+    return pytesseract.image_to_string(image, lang=lang)
+
+
 def extract_fields_from_image(
     image: Image.Image, page_number: int, lang: str = "fra"
 ) -> dict[str, ExtractedValue]:
