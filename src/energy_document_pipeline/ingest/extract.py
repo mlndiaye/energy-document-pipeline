@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pdfplumber
 
-from energy_document_pipeline.ingest.pdf_ocr import extract_fields_from_image, render_page_to_image
+from energy_document_pipeline.ingest.pdf_ocr import (
+    extract_fields_from_image,
+    ocr_page_text,
+    render_page_to_image,
+)
 from energy_document_pipeline.ingest.text_fields import ExtractedValue, match_fields_in_text
 
 
@@ -39,3 +43,16 @@ def extract_fields_auto(
                     results[field_id] = value
 
     return results
+
+
+def resolve_page_text(
+    pdf_path: Path,
+    page: pdfplumber.page.Page,
+    page_number: int,
+    ocr_lang: str = "fra",
+    ocr_dpi: int = 300,
+) -> str:
+    text = page.extract_text() or ""
+    if text.strip():
+        return text
+    return ocr_page_text(pdf_path, page_number, dpi=ocr_dpi, lang=ocr_lang)
