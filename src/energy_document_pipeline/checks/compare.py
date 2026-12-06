@@ -6,10 +6,10 @@ from dataclasses import dataclass
 @dataclass
 class ComparisonResult:
     field_id: str
-    pdf_value: float
+    pdf_value: float | None
     csv_value: float
-    relative_diff_pct: float
-    status: str
+    relative_diff_pct: float | None
+    status: str  # "OK" | "DOUTEUX" | "NON_RESOLU"
 
 
 def compare(
@@ -23,4 +23,14 @@ def compare(
         csv_value=csv_value,
         relative_diff_pct=relative_diff_pct,
         status=status,
+    )
+
+
+def unresolved(field_id: str, csv_value: float) -> ComparisonResult:
+    return ComparisonResult(
+        field_id=field_id,
+        pdf_value=None,
+        csv_value=csv_value,
+        relative_diff_pct=None,
+        status="NON_RESOLU",
     )

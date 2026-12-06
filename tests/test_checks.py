@@ -1,6 +1,6 @@
 import pytest
 
-from energy_document_pipeline.checks.compare import compare
+from energy_document_pipeline.checks.compare import compare, unresolved
 
 
 def test_compare_within_tolerance_is_ok() -> None:
@@ -25,3 +25,12 @@ def test_compare_exact_match_is_ok() -> None:
 
     assert result.status == "OK"
     assert result.relative_diff_pct == 0.0
+
+
+def test_unresolved_has_no_pdf_value() -> None:
+    result = unresolved("production_totale_annuelle", csv_value=537.7)
+
+    assert result.pdf_value is None
+    assert result.relative_diff_pct is None
+    assert result.status == "NON_RESOLU"
+    assert result.csv_value == 537.7
