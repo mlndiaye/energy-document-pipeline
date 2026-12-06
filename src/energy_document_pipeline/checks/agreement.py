@@ -12,7 +12,7 @@ class AgreementResult:
     field_id: str
     regex_value: float | None
     llm_value: float | None
-    status: str  # "AGREE" | "DISAGREE" | "LLM_NOT_FOUND" | "LLM_INVALID_VALUE"
+    status: str  # "AGREE" | "DISAGREE" | "LLM_NOT_FOUND" | "LLM_AMBIGUOUS"
 
 
 def compare_extraction_methods(
@@ -29,13 +29,13 @@ def compare_extraction_methods(
 
         llm_result = llm_results.get(field_id)
         if llm_result is not None and llm_result.found:
-            try:
-                llm_value = parse_french_number(llm_result.raw_value)
-            except ValueError:
-                llm_value = None
-                status = "LLM_INVALID_VALUE"
-            else:
-                status = "AGREE" if regex_value == llm_value else "DISAGREE"
+            # found=True garantit raw_value numérique (invariant posé par
+            # extract_fields_from_pdf/_resolve_candidates).
+            llm_value = parse_french_number(llm_result.raw_value)
+            status = "AGREE" if regex_value == llm_value else "DISAGREE"
+        elif llm_result is not None and llm_result.ambiguous:
+            llm_value = None
+            status = "LLM_AMBIGUOUS"
         else:
             llm_value = None
             status = "LLM_NOT_FOUND"

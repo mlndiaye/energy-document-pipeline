@@ -77,3 +77,29 @@ def test_compare_extraction_methods_llm_not_found() -> None:
 
     assert by_field["production_totale_annuelle"].status == "LLM_NOT_FOUND"
     assert by_field["production_totale_annuelle"].llm_value is None
+
+
+def test_compare_extraction_methods_llm_ambiguous() -> None:
+    regex_results = {
+        "production_totale_annuelle": ExtractedValue(
+            field_id="production_totale_annuelle",
+            raw_value="539,0",
+            page_number=7,
+            source_excerpt="x",
+        ),
+    }
+    llm_results = {
+        "production_totale_annuelle": LlmFieldResult(
+            field_id="production_totale_annuelle",
+            found=False,
+            raw_value="",
+            source_excerpt="",
+            ambiguous=True,
+        ),
+    }
+
+    results = compare_extraction_methods(regex_results, llm_results)
+    by_field = {r.field_id: r for r in results}
+
+    assert by_field["production_totale_annuelle"].status == "LLM_AMBIGUOUS"
+    assert by_field["production_totale_annuelle"].llm_value is None
