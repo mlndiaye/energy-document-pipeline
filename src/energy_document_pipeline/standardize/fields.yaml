@@ -18,3 +18,14 @@ part_nucleaire_production:
   pdf:
     aliases: ["nucléaire", "part du nucléaire"]
     unit: "%"
+
+part_eolien_production:
+  unit_pivot: "%"
+  csv:
+    numerator_column: "eolien"
+    denominator_columns: ["fioul", "charbon", "gaz", "nucleaire", "eolien", "solaire", "hydraulique", "bioenergies"]
+    unit: MW
+    timestep_hours: 0.5
+  pdf:
+    aliases: ["éolien", "part de l'éolien"]
+    unit: "%"

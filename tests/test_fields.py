@@ -14,7 +14,11 @@ FIELDS_PATH = (
 def test_load_fields_parses_both_phase1_fields() -> None:
     fields = load_fields(FIELDS_PATH)
 
-    assert set(fields.keys()) == {"production_totale_annuelle", "part_nucleaire_production"}
+    assert set(fields.keys()) == {
+        "production_totale_annuelle",
+        "part_nucleaire_production",
+        "part_eolien_production",
+    }
 
     production = fields["production_totale_annuelle"]
     assert production.field_id == "production_totale_annuelle"
@@ -35,3 +39,11 @@ def test_load_fields_parses_both_phase1_fields() -> None:
     nuclear_share = fields["part_nucleaire_production"]
     assert nuclear_share.csv.numerator_column == "nucleaire"
     assert nuclear_share.csv.denominator_columns == production.csv.sum_columns
+
+
+def test_load_fields_parses_phase3_wind_field() -> None:
+    fields = load_fields(FIELDS_PATH)
+
+    wind_share = fields["part_eolien_production"]
+    assert wind_share.csv.numerator_column == "eolien"
+    assert "éolien" in wind_share.pdf.aliases
