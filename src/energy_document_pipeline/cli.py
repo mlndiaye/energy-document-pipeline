@@ -23,6 +23,11 @@ from energy_document_pipeline.ingest.text_fields import ExtractedValue
 from energy_document_pipeline.standardize.compute import compute_csv_value
 from energy_document_pipeline.standardize.convert import parse_french_number
 from energy_document_pipeline.standardize.fields import load_fields
+from energy_document_pipeline.warehouse.evaluation import (
+    missing_value_rate,
+    per_field_precision,
+    review_rate,
+)
 from energy_document_pipeline.warehouse.load import load_run
 from energy_document_pipeline.warehouse.schema import connect
 
@@ -227,6 +232,16 @@ def run(tolerance_pct: float = 1.0) -> None:
         typer.echo(f"{len(report.review_items)} valeur(s) envoyée(s) en revue -> {review_path}")
     else:
         typer.echo("Aucune valeur envoyée en revue.")
+
+
+@app.command()
+def evaluate() -> None:
+    conn = connect(WAREHOUSE_PATH)
+    typer.echo("Précision par champ (parmi les valeurs résolues) :")
+    typer.echo(per_field_precision(conn).to_string(index=False))
+    typer.echo("\nTaux de non-résolution par champ :")
+    typer.echo(missing_value_rate(conn).to_string(index=False))
+    typer.echo(f"\nTaux de revue global : {review_rate(conn):.1f} %")
 
 
 if __name__ == "__main__":
