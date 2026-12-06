@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import httpx
 import pdfplumber
 
 from energy_document_pipeline.ingest.extract import resolve_page_text
+from energy_document_pipeline.standardize.convert import parse_french_number
 from energy_document_pipeline.standardize.fields import FieldDefinition
 
 SYSTEM_PROMPT = (
@@ -31,11 +32,21 @@ OllamaClient = Callable[[str, dict], dict]
 
 
 @dataclass
+class LlmCandidate:
+    page_number: int
+    raw_value: str
+    source_excerpt: str
+
+
+@dataclass
 class LlmFieldResult:
     field_id: str
     found: bool
     raw_value: str
     source_excerpt: str
+    page_number: int | None = None
+    ambiguous: bool = False
+    candidates: list[LlmCandidate] = field(default_factory=list)
 
 
 def _ollama_chat(host: str, payload: dict) -> dict:
@@ -118,24 +129,52 @@ def extract_fields_from_pdf(
     host: str,
     client: OllamaClient = _ollama_chat,
 ) -> dict[str, LlmFieldResult]:
-    results: dict[str, LlmFieldResult] = {}
+    candidates_by_field: dict[str, list[LlmCandidate]] = {field_id: [] for field_id in fields}
 
     with pdfplumber.open(pdf_path) as pdf:
         for index, page in enumerate(pdf.pages):
-            remaining = {
-                field_id: field
-                for field_id, field in fields.items()
-                if field_id not in results or not results[field_id].found
-            }
-            if not remaining:
-                break
-
             page_number = index + 1
             text = resolve_page_text(pdf_path, page, page_number)
-            page_results = extract_fields_with_llm(text, remaining, model, host, client)
+            page_results = extract_fields_with_llm(text, fields, model, host, client)
 
             for field_id, result in page_results.items():
-                if result.found or field_id not in results:
-                    results[field_id] = result
+                if not result.found:
+                    continue
+                try:
+                    parse_french_number(result.raw_value)
+                except ValueError:
+                    continue
+                candidates_by_field[field_id].append(
+                    LlmCandidate(page_number, result.raw_value, result.source_excerpt)
+                )
 
-    return results
+    return {
+        field_id: _resolve_candidates(field_id, candidates)
+        for field_id, candidates in candidates_by_field.items()
+    }
+
+
+def _resolve_candidates(field_id: str, candidates: list[LlmCandidate]) -> LlmFieldResult:
+    if not candidates:
+        return LlmFieldResult(field_id=field_id, found=False, raw_value="", source_excerpt="")
+
+    distinct_values = {parse_french_number(c.raw_value) for c in candidates}
+    if len(distinct_values) > 1:
+        return LlmFieldResult(
+            field_id=field_id,
+            found=False,
+            raw_value="",
+            source_excerpt="",
+            ambiguous=True,
+            candidates=candidates,
+        )
+
+    first = candidates[0]
+    return LlmFieldResult(
+        field_id=field_id,
+        found=True,
+        raw_value=first.raw_value,
+        source_excerpt=first.source_excerpt,
+        page_number=first.page_number,
+        candidates=candidates,
+    )

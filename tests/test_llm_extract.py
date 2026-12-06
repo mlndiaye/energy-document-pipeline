@@ -136,15 +136,11 @@ def _build_multi_page_pdf(path: Path) -> None:
     pdf.output(str(path))
 
 
-def test_extract_fields_from_pdf_stops_calling_llm_once_all_fields_found(tmp_path: Path) -> None:
+def test_extract_fields_from_pdf_resolves_value_when_all_pages_agree(tmp_path: Path) -> None:
     pdf_path = tmp_path / "multi_page.pdf"
     _build_multi_page_pdf(pdf_path)
-    call_count = {"n": 0}
 
     def client(host: str, payload: dict) -> dict:
-        call_count["n"] += 1
-        if call_count["n"] > 2:
-            raise AssertionError("LLM should not be called a 3rd time once the field is found")
         found = "Production totale" in payload["messages"][1]["content"]
         content = {
             "production_totale_annuelle": {
@@ -159,6 +155,94 @@ def test_extract_fields_from_pdf_stops_calling_llm_once_all_fields_found(tmp_pat
         pdf_path, SINGLE_FIELD, model="llama3.1:8b", host="http://localhost:11434", client=client
     )
 
-    assert results["production_totale_annuelle"].found is True
-    assert results["production_totale_annuelle"].raw_value == "0,1"
-    assert call_count["n"] == 2
+    result = results["production_totale_annuelle"]
+    assert result.found is True
+    assert result.raw_value == "0,1"
+    assert result.page_number == 2
+    assert result.ambiguous is False
+    assert len(result.candidates) == 1
+
+
+def test_extract_fields_from_pdf_flags_ambiguous_when_pages_disagree(tmp_path: Path) -> None:
+    pdf_path = tmp_path / "multi_page.pdf"
+    _build_multi_page_pdf(pdf_path)
+
+    def client(host: str, payload: dict) -> dict:
+        text = payload["messages"][1]["content"]
+        if "Sommaire" in text:
+            raw_value, found = "", False
+        elif "Production totale" in text:
+            raw_value, found = "0,1", True
+        else:
+            raw_value, found = "0,2", True
+        content = {
+            "production_totale_annuelle": {
+                "found": found,
+                "raw_value": raw_value,
+                "source_excerpt": f"x {raw_value} x" if found else "",
+            }
+        }
+        return {"message": {"content": json.dumps(content)}}
+
+    results = extract_fields_from_pdf(
+        pdf_path, SINGLE_FIELD, model="llama3.1:8b", host="http://localhost:11434", client=client
+    )
+
+    result = results["production_totale_annuelle"]
+    assert result.found is False
+    assert result.ambiguous is True
+    assert {c.raw_value for c in result.candidates} == {"0,1", "0,2"}
+
+
+def test_extract_fields_from_pdf_ignores_non_numeric_candidates(tmp_path: Path) -> None:
+    pdf_path = tmp_path / "multi_page.pdf"
+    _build_multi_page_pdf(pdf_path)
+
+    def client(host: str, payload: dict) -> dict:
+        text = payload["messages"][1]["content"]
+        if "Production totale" in text:
+            content = {
+                "production_totale_annuelle": {
+                    "found": True,
+                    "raw_value": "0,1",
+                    "source_excerpt": "x 0,1 x",
+                }
+            }
+        else:
+            content = {
+                "production_totale_annuelle": {
+                    "found": True,
+                    "raw_value": "un chiffre record",
+                    "source_excerpt": "un chiffre record",
+                }
+            }
+        return {"message": {"content": json.dumps(content)}}
+
+    results = extract_fields_from_pdf(
+        pdf_path, SINGLE_FIELD, model="llama3.1:8b", host="http://localhost:11434", client=client
+    )
+
+    result = results["production_totale_annuelle"]
+    assert result.found is True
+    assert result.raw_value == "0,1"
+    assert len(result.candidates) == 1
+
+
+def test_extract_fields_from_pdf_not_found_when_no_candidates(tmp_path: Path) -> None:
+    pdf_path = tmp_path / "multi_page.pdf"
+    _build_multi_page_pdf(pdf_path)
+
+    def client(host: str, payload: dict) -> dict:
+        content = {
+            "production_totale_annuelle": {"found": False, "raw_value": "", "source_excerpt": ""}
+        }
+        return {"message": {"content": json.dumps(content)}}
+
+    results = extract_fields_from_pdf(
+        pdf_path, SINGLE_FIELD, model="llama3.1:8b", host="http://localhost:11434", client=client
+    )
+
+    result = results["production_totale_annuelle"]
+    assert result.found is False
+    assert result.ambiguous is False
+    assert result.candidates == []
