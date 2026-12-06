@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import streamlit as st
-
 from db import get_mesures, list_runs
 from services import trigger_run
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import streamlit as st
-
 from db import get_lignee, get_mesures, list_runs
 
 st.title("Traçabilité")

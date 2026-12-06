@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import altair as alt
 import streamlit as st
-
 from db import list_runs, mesures_over_time, review_rate
 
 CATEGORICAL_PALETTE = [

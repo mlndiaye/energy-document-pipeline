@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import streamlit as st
-
 from db import get_revue, list_runs
 
 st.title("File de revue")
