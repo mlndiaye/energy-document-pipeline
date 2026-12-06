@@ -1,6 +1,14 @@
 import json
+from pathlib import Path
 
-from energy_document_pipeline.ingest.llm_extract import LlmFieldResult, extract_fields_with_llm
+from fpdf import FPDF
+from fpdf.enums import XPos, YPos
+
+from energy_document_pipeline.ingest.llm_extract import (
+    LlmFieldResult,
+    extract_fields_from_pdf,
+    extract_fields_with_llm,
+)
 from energy_document_pipeline.standardize.fields import CsvFieldSpec, FieldDefinition, PdfFieldSpec
 
 FIELDS = {
@@ -82,3 +90,48 @@ def test_extract_fields_with_llm_sends_host_and_built_payload_to_client() -> Non
         "raw_value",
         "source_excerpt",
     ]
+
+
+SINGLE_FIELD = {
+    "production_totale_annuelle": FIELDS["production_totale_annuelle"],
+}
+
+
+def _build_multi_page_pdf(path: Path) -> None:
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.cell(0, 10, "Sommaire", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.add_page()
+    pdf.cell(0, 10, "Production totale : 0,1 TWh", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.add_page()
+    pdf.cell(0, 10, "Page sans rapport", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.output(str(path))
+
+
+def test_extract_fields_from_pdf_stops_calling_llm_once_all_fields_found(tmp_path: Path) -> None:
+    pdf_path = tmp_path / "multi_page.pdf"
+    _build_multi_page_pdf(pdf_path)
+    call_count = {"n": 0}
+
+    def client(host: str, payload: dict) -> dict:
+        call_count["n"] += 1
+        if call_count["n"] > 2:
+            raise AssertionError("LLM should not be called a 3rd time once the field is found")
+        found = "Production totale" in payload["messages"][1]["content"]
+        content = {
+            "production_totale_annuelle": {
+                "found": found,
+                "raw_value": "0,1" if found else "",
+                "source_excerpt": "Production totale : 0,1 TWh" if found else "",
+            }
+        }
+        return {"message": {"content": json.dumps(content)}}
+
+    results = extract_fields_from_pdf(
+        pdf_path, SINGLE_FIELD, model="llama3.1:8b", host="http://localhost:11434", client=client
+    )
+
+    assert results["production_totale_annuelle"].found is True
+    assert results["production_totale_annuelle"].raw_value == "0,1"
+    assert call_count["n"] == 2
