@@ -407,6 +407,7 @@ name = "energy-document-pipeline"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "altair" },
     { name = "duckdb" },
     { name = "httpx" },
     { name = "pandas" },
@@ -431,6 +432,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "altair", specifier = ">=6.3.0" },
     { name = "duckdb", specifier = ">=2.0.1" },
     { name = "fpdf2", marker = "extra == 'dev'" },
     { name = "httpx" },
