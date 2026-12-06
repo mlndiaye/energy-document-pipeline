@@ -166,8 +166,13 @@ def build_report(
     )
 
 
-@app.command()
-def run(tolerance_pct: float = 1.0) -> None:
+@dataclass
+class PipelineRunResult:
+    run_id: str
+    report: BuildReportResult
+
+
+def execute_pipeline_run(tolerance_pct: float = 1.0) -> PipelineRunResult:
     raw_dir = DATA_DIR / "raw"
 
     pdf_meta = fetch_source(
@@ -190,11 +195,12 @@ def run(tolerance_pct: float = 1.0) -> None:
         tolerance_pct=tolerance_pct,
     )
 
+    run_id = uuid.uuid4().hex
     WAREHOUSE_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = connect(WAREHOUSE_PATH)
     load_run(
         conn,
-        run_id=uuid.uuid4().hex,
+        run_id=run_id,
         started_at=datetime.now(UTC).isoformat(),
         tolerance_pct=tolerance_pct,
         llm_model=report.llm_model,
@@ -207,6 +213,23 @@ def run(tolerance_pct: float = 1.0) -> None:
         review_items=report.review_items,
     )
     conn.close()
+
+    review_path = DATA_DIR / "review" / "review_queue.jsonl"
+    write_review_queue(report.review_items, review_path)
+
+    report_path = DATA_DIR / "reports" / "latest_report.json"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        json.dumps([asdict(r) for r in report.field_outcomes], indent=2, ensure_ascii=False)
+    )
+
+    return PipelineRunResult(run_id=run_id, report=report)
+
+
+@app.command()
+def run(tolerance_pct: float = 1.0) -> None:
+    result = execute_pipeline_run(tolerance_pct)
+    report = result.report
 
     agreement_by_field = {a.field_id: a.status for a in report.agreements}
 
@@ -221,16 +244,10 @@ def run(tolerance_pct: float = 1.0) -> None:
             f"{diff_str:>10}  {r.status:<10}  {accord}"
         )
 
-    review_path = DATA_DIR / "review" / "review_queue.jsonl"
-    write_review_queue(report.review_items, review_path)
-
     report_path = DATA_DIR / "reports" / "latest_report.json"
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(
-        json.dumps([asdict(r) for r in report.field_outcomes], indent=2, ensure_ascii=False)
-    )
     typer.echo(f"\nRapport écrit dans {report_path}")
     if report.review_items:
+        review_path = DATA_DIR / "review" / "review_queue.jsonl"
         typer.echo(f"{len(report.review_items)} valeur(s) envoyée(s) en revue -> {review_path}")
     else:
         typer.echo("Aucune valeur envoyée en revue.")
