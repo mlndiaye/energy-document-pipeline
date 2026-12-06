@@ -27,7 +27,9 @@ def test_write_review_queue_creates_jsonl(tmp_path: Path) -> None:
 def test_write_review_queue_appends_without_overwriting(tmp_path: Path) -> None:
     path = tmp_path / "review_queue.jsonl"
     first_item = [ReviewItem(field_id="a", reason="llm_not_found", details={}, flagged_at="t1")]
-    second_item = [ReviewItem(field_id="b", reason="regex_llm_disagreement", details={}, flagged_at="t2")]
+    second_item = [
+        ReviewItem(field_id="b", reason="regex_llm_disagreement", details={}, flagged_at="t2")
+    ]
 
     write_review_queue(first_item, path)
     write_review_queue(second_item, path)

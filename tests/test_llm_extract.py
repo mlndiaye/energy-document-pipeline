@@ -22,7 +22,10 @@ FIELDS = {
         field_id="part_nucleaire_production",
         unit_pivot="%",
         csv=CsvFieldSpec(
-            unit="MW", timestep_hours=0.5, numerator_column="nucleaire", denominator_columns=["nucleaire"]
+            unit="MW",
+            timestep_hours=0.5,
+            numerator_column="nucleaire",
+            denominator_columns=["nucleaire"],
         ),
         pdf=PdfFieldSpec(aliases=["nucléaire"], unit="%"),
     ),
@@ -107,7 +110,9 @@ def test_extract_fields_with_llm_sends_host_and_built_payload_to_client() -> Non
     assert received["host"] == "http://example-ollama:11434"
     assert received["payload"]["model"] == "llama3.1:8b"
     assert "production totale" in received["payload"]["messages"][1]["content"]
-    assert received["payload"]["format"]["properties"]["production_totale_annuelle"]["required"] == [
+    assert received["payload"]["format"]["properties"]["production_totale_annuelle"][
+        "required"
+    ] == [
         "found",
         "raw_value",
         "source_excerpt",

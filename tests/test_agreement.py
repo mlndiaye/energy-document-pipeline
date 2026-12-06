@@ -6,10 +6,16 @@ from energy_document_pipeline.ingest.text_fields import ExtractedValue
 def test_compare_extraction_methods_agree() -> None:
     regex_results = {
         "production_totale_annuelle": ExtractedValue(
-            field_id="production_totale_annuelle", raw_value="539,0", page_number=7, source_excerpt="x"
+            field_id="production_totale_annuelle",
+            raw_value="539,0",
+            page_number=7,
+            source_excerpt="x",
         ),
         "part_nucleaire_production": ExtractedValue(
-            field_id="part_nucleaire_production", raw_value="67,1", page_number=7, source_excerpt="x"
+            field_id="part_nucleaire_production",
+            raw_value="67,1",
+            page_number=7,
+            source_excerpt="x",
         ),
     }
     llm_results = {
@@ -31,7 +37,10 @@ def test_compare_extraction_methods_agree() -> None:
 def test_compare_extraction_methods_disagree() -> None:
     regex_results = {
         "production_totale_annuelle": ExtractedValue(
-            field_id="production_totale_annuelle", raw_value="539,0", page_number=7, source_excerpt="x"
+            field_id="production_totale_annuelle",
+            raw_value="539,0",
+            page_number=7,
+            source_excerpt="x",
         ),
     }
     llm_results = {
@@ -51,7 +60,10 @@ def test_compare_extraction_methods_disagree() -> None:
 def test_compare_extraction_methods_llm_not_found() -> None:
     regex_results = {
         "production_totale_annuelle": ExtractedValue(
-            field_id="production_totale_annuelle", raw_value="539,0", page_number=7, source_excerpt="x"
+            field_id="production_totale_annuelle",
+            raw_value="539,0",
+            page_number=7,
+            source_excerpt="x",
         ),
     }
     llm_results = {

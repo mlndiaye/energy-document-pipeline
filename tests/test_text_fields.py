@@ -1,4 +1,7 @@
-from energy_document_pipeline.ingest.text_fields import REGEX_COVERED_FIELD_IDS, match_fields_in_text
+from energy_document_pipeline.ingest.text_fields import (
+    REGEX_COVERED_FIELD_IDS,
+    match_fields_in_text,
+)
 
 
 def test_match_fields_in_text_finds_production_totale() -> None:
