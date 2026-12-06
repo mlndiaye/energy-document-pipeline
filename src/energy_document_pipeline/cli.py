@@ -134,7 +134,9 @@ def build_report(
                 )
             else:
                 review_items.append(
-                    ReviewItem(field_id=field_id, reason="llm_not_found", details={}, flagged_at=now)
+                    ReviewItem(
+                        field_id=field_id, reason="llm_not_found", details={}, flagged_at=now
+                    )
                 )
             continue
 

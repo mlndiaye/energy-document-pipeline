@@ -47,7 +47,15 @@ def load_run(
                            pdf_document_id, csv_document_id)
         VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        [run_id, started_at, tolerance_pct, llm_model, llm_host, pdf_document.sha256, csv_document.sha256],
+        [
+            run_id,
+            started_at,
+            tolerance_pct,
+            llm_model,
+            llm_host,
+            pdf_document.sha256,
+            csv_document.sha256,
+        ],
     )
 
     for outcome in field_outcomes:
@@ -56,8 +64,14 @@ def load_run(
             INSERT INTO mesures (run_id, field_id, pdf_value, csv_value, relative_diff_pct, status)
             VALUES (?, ?, ?, ?, ?, ?)
             """,
-            [run_id, outcome.field_id, outcome.pdf_value, outcome.csv_value,
-             outcome.relative_diff_pct, outcome.status],
+            [
+                run_id,
+                outcome.field_id,
+                outcome.pdf_value,
+                outcome.csv_value,
+                outcome.relative_diff_pct,
+                outcome.status,
+            ],
         )
 
     for field_id, regex_result in regex_results.items():
@@ -66,7 +80,13 @@ def load_run(
             INSERT INTO lignee (run_id, field_id, method, page_number, raw_value, source_excerpt, accepted)
             VALUES (?, ?, 'regex', ?, ?, ?, TRUE)
             """,
-            [run_id, field_id, regex_result.page_number, regex_result.raw_value, regex_result.source_excerpt],
+            [
+                run_id,
+                field_id,
+                regex_result.page_number,
+                regex_result.raw_value,
+                regex_result.source_excerpt,
+            ],
         )
 
     for field_id, llm_result in llm_results.items():
@@ -81,7 +101,14 @@ def load_run(
                 INSERT INTO lignee (run_id, field_id, method, page_number, raw_value, source_excerpt, accepted)
                 VALUES (?, ?, 'llm', ?, ?, ?, ?)
                 """,
-                [run_id, field_id, candidate.page_number, candidate.raw_value, candidate.source_excerpt, accepted],
+                [
+                    run_id,
+                    field_id,
+                    candidate.page_number,
+                    candidate.raw_value,
+                    candidate.source_excerpt,
+                    accepted,
+                ],
             )
 
     for item in review_items:
@@ -90,7 +117,13 @@ def load_run(
             INSERT INTO revue (run_id, field_id, reason, details, flagged_at)
             VALUES (?, ?, ?, ?, ?)
             """,
-            [run_id, item.field_id, item.reason, json.dumps(item.details, ensure_ascii=False), item.flagged_at],
+            [
+                run_id,
+                item.field_id,
+                item.reason,
+                json.dumps(item.details, ensure_ascii=False),
+                item.flagged_at,
+            ],
         )
 
     conn.execute("COMMIT")

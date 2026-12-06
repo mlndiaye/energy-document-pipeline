@@ -42,7 +42,9 @@ def test_load_run_inserts_documents_and_run(tmp_path: Path) -> None:
         review_items=[],
     )
 
-    documents = conn.execute("SELECT document_id, kind FROM documents ORDER BY document_id").fetchall()
+    documents = conn.execute(
+        "SELECT document_id, kind FROM documents ORDER BY document_id"
+    ).fetchall()
     assert documents == [("csv-sha", "csv"), ("pdf-sha", "pdf")]
     runs = conn.execute("SELECT run_id, llm_model FROM runs").fetchall()
     assert runs == [("run1", "llama3.1:8b")]
@@ -76,7 +78,10 @@ def test_load_run_inserts_mesures_lignee_and_revue(tmp_path: Path) -> None:
 
     regex_results = {
         "production_totale_annuelle": ExtractedValue(
-            field_id="production_totale_annuelle", raw_value="539,0", page_number=7, source_excerpt="x"
+            field_id="production_totale_annuelle",
+            raw_value="539,0",
+            page_number=7,
+            source_excerpt="x",
         ),
     }
     llm_results = {
@@ -129,7 +134,10 @@ def test_load_run_inserts_mesures_lignee_and_revue(tmp_path: Path) -> None:
     )
 
     mesures = conn.execute("SELECT field_id, status FROM mesures ORDER BY field_id").fetchall()
-    assert mesures == [("part_eolien_production", "NON_RESOLU"), ("production_totale_annuelle", "OK")]
+    assert mesures == [
+        ("part_eolien_production", "NON_RESOLU"),
+        ("production_totale_annuelle", "OK"),
+    ]
 
     lignee = conn.execute(
         "SELECT field_id, method, page_number, accepted FROM lignee ORDER BY field_id, page_number, method"

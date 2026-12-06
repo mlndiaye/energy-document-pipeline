@@ -74,11 +74,11 @@ def _build_schema(field_ids: list[str]) -> dict:
 
 def _build_user_prompt(text: str, fields: dict[str, FieldDefinition]) -> str:
     lines = [f'Texte source:\n"{text}"\n\nChamps a chercher:']
-    for field_id, field in fields.items():
-        aliases = ", ".join(f'"{alias}"' for alias in field.pdf.aliases)
-        line = f"- {field_id}, unite attendue: {field.pdf.unit} (synonymes: {aliases})"
-        if field.pdf.description:
-            line += f" — {field.pdf.description}"
+    for field_id, field_def in fields.items():
+        aliases = ", ".join(f'"{alias}"' for alias in field_def.pdf.aliases)
+        line = f"- {field_id}, unite attendue: {field_def.pdf.unit} (synonymes: {aliases})"
+        if field_def.pdf.description:
+            line += f" — {field_def.pdf.description}"
         lines.append(line)
     return "\n".join(lines)
 
