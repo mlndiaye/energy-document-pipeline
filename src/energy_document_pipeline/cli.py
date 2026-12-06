@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -22,6 +23,8 @@ from energy_document_pipeline.ingest.text_fields import ExtractedValue
 from energy_document_pipeline.standardize.compute import compute_csv_value
 from energy_document_pipeline.standardize.convert import parse_french_number
 from energy_document_pipeline.standardize.fields import load_fields
+from energy_document_pipeline.warehouse.load import load_run
+from energy_document_pipeline.warehouse.schema import connect
 
 load_dotenv()
 
@@ -46,6 +49,7 @@ CSV_LICENSE_NOTE = (
 
 DATA_DIR = Path("data")
 FIELDS_PATH = Path(__file__).parent / "standardize" / "fields.yaml"
+WAREHOUSE_PATH = DATA_DIR / "warehouse.duckdb"
 DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 DEFAULT_OLLAMA_MODEL = "llama3.1:8b"
 
@@ -178,6 +182,24 @@ def run(tolerance_pct: float = 1.0) -> None:
         quarantine_path=DATA_DIR / "quarantine" / "eco2mix-national-2024.csv",
         tolerance_pct=tolerance_pct,
     )
+
+    WAREHOUSE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = connect(WAREHOUSE_PATH)
+    load_run(
+        conn,
+        run_id=uuid.uuid4().hex,
+        started_at=datetime.now(UTC).isoformat(),
+        tolerance_pct=tolerance_pct,
+        llm_model=report.llm_model,
+        llm_host=report.llm_host,
+        pdf_document=pdf_meta,
+        csv_document=csv_meta,
+        regex_results=report.regex_results,
+        llm_results=report.llm_results,
+        field_outcomes=report.field_outcomes,
+        review_items=report.review_items,
+    )
+    conn.close()
 
     agreement_by_field = {a.field_id: a.status for a in report.agreements}
 
