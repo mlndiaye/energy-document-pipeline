@@ -8,3 +8,6 @@ __pycache__/
 .env
 .idea/
 .superpowers/
+.DS_Store
+src/.DS_Store
+src/energy_document_pipeline/.DS_Store
